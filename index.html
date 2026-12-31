@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>計算實驗室</title>
+<meta name="claude:search" content="一個在瀏覽器裡即時運算的互動式計算科學展示頁：GPU 上的 Navier–Stokes 流體模擬、光線步進的 Mandelbulb 三維碎形、Gray–Scott 反應擴散圖靈斑圖、手寫反向傳播的神經網路、傅立葉級數周轉圓，以及 Lorenz 混沌吸引子與李雅普諾夫指數。訪客可以攪動流體、旋轉碎形、畫曲線、加入訓練資料並調整每個模型的參數。鋼灰色控制室風格，黑色儀器螢幕配紅色重點。類似互動式數學展示館或計算物理作品集。">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--alt:light-dark(#c9d0d6,#1c2024);--ink:light-dark(#0b0d0f,#e6eaed);--mute:light-dark(#46505a,#9aa4ad);--line:light-dark(rgba(11,13,15,.2),rgba(230,234,237,.13));--red:#e8251a;--scr:#0a0b0c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:68px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,.brand,.ro dd,.facts b,.steps b{font-family:"Inter Tight","Noto Sans TC",system-ui,sans-serif}
+h1{font-size:clamp(34px,4.4vw,52px);line-height:1.08;margin:0 0 18px;font-weight:700}
+h2{font-size:clamp(27px,3vw,38px);line-height:1.12;margin:0 0 14px;font-weight:700}
+p{margin:0 0 16px;max-width:64ch}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--alt)}
+.top{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:2px solid var(--ink);padding-block:6px;display:flex;align-items:center;gap:18px}
+.brand{font-weight:700;font-size:18px;white-space:nowrap;display:flex;align-items:center;gap:10px;text-decoration:none;min-height:44px}
+.brand i{width:12px;height:12px;background:var(--red);border-radius:50%;flex:none}
+.scroll{overflow-x:auto;display:flex;gap:2px;scrollbar-width:none}
+.scroll a{flex:none;text-decoration:none;padding:10px 12px;border-radius:6px;font-weight:500;font-size:15px}
+.scroll a:hover{background:var(--alt)}
+.lab{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+.hero .lab{grid-template-columns:minmax(0,.85fr) minmax(0,1.5fr);grid-template-areas:"head scr" "pan scr";grid-template-rows:auto 1fr;row-gap:0}
+.hero .head{grid-area:head}.hero .pan{grid-area:pan}.hero .screen{grid-area:scr;aspect-ratio:auto;height:clamp(420px,calc(100vh - 150px),820px)}
+.screen{position:relative;background:var(--scr);border-radius:4px;overflow:hidden;aspect-ratio:4/3}
+.screen canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.screen canvas.pan{touch-action:pan-y;cursor:grab}
+.hint{position:absolute;left:12px;bottom:12px;margin:0;color:#d5dbe0;font-size:13px;line-height:1;pointer-events:none;background:rgba(10,11,12,.72);padding:8px 12px;border-radius:99px}
+.err{position:absolute;inset:0;display:grid;place-items:center;color:#d5dbe0;padding:24px;text-align:center;margin:0;max-width:none;background:var(--scr)}
+.ro{margin:18px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-top:2px solid var(--ink)}
+.ro div{padding:9px 0 7px;border-bottom:1px solid var(--line)}
+.ro div:nth-child(odd){padding-right:14px}
+.ro dt{font-size:13px;color:var(--mute)}
+.ro dd{margin:0;font-weight:600;font-size:clamp(23px,2.3vw,30px);line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ro dd small{font-size:14px;color:var(--mute);font-weight:500;margin-left:4px;font-family:Inter,"Noto Sans TC",sans-serif}
+.ro .hot dd{color:var(--red)}
+.ctl{margin:12px 0}
+.ctl label{display:flex;justify-content:space-between;gap:12px;font-size:15px;font-weight:500}
+.ctl output{font-variant-numeric:tabular-nums;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--red);height:32px;margin:2px 0;cursor:pointer}
+.seg,.row{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+button{font:500 15px/1 Inter,"Noto Sans TC",sans-serif;min-height:44px;padding:0 15px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:hover{background:var(--alt)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button.go{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.tex{overflow-x:auto;overflow-y:hidden;margin:6px 0;font-size:15px}
+.tex .katex-display{margin:.5em 0}
+.cap{font-size:13px;color:var(--mute);margin:14px 0 4px}
+.chart{display:block;width:100%;height:104px;color:var(--ink)}
+details{margin-top:18px;border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+pre{overflow:auto;max-height:440px;background:var(--scr);color:#cfd6db;padding:16px;border-radius:4px;font:13px/1.55 ui-monospace,Consolas,"Cascadia Mono",monospace;margin:4px 0 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:center}
+.steps{list-style:none;padding:0;margin:26px 0 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:2px solid var(--ink)}
+.steps li{padding:14px 16px 16px 0;border-bottom:1px solid var(--line)}
+.steps b{display:block;font-size:19px;margin-bottom:4px}
+.steps span{color:var(--mute);font-size:15px;line-height:1.5;display:block}
+.steps .hot b{color:var(--red)}
+.foot{background:#0b0d0f;color:#e6eaed}
+.foot h2{margin-bottom:24px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px;border-top:2px solid #e6eaed;padding-top:20px}
+.facts b{display:block;font-size:26px;line-height:1.15;margin-bottom:8px}
+.facts p{color:#9aa4ad;font-size:15px;margin:0}
+.facts .gpu b{color:var(--red);font-size:19px;overflow-wrap:anywhere}
+.refs{color:#9aa4ad;font-size:14px;margin:36px 0 0;max-width:none}
+@media(max-width:860px){.steps{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:520px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.lab,.two{grid-template-columns:minmax(0,1fr)}.hero .lab{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "scr" "pan";grid-template-rows:auto}.hero .screen{height:min(62vh,540px);margin-bottom:8px}.brand span{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<nav class="top band" aria-label="區段導覽">
+  <a class="brand" href="#top"><i></i><span>計算實驗室</span></a>
+  <div class="scroll"><a href="#fluid">流體</a><a href="#fractal">碎形</a><a href="#turing">圖靈斑圖</a><a href="#nn">神經網路</a><a href="#fourier">傅立葉</a><a href="#chaos">混沌</a><a href="#how">怎麼做的</a></div>
+</nav>
+
+<header class="band hero" id="top">
+  <div class="wrap lab">
+    <div class="head">
+      <h1>在瀏覽器裡，即時求解流體、碎形與混沌</h1>
+      <p>這一頁沒有影片，也沒有預先算好的畫面。六個實驗全部是手寫的 GLSL 著色器與 JavaScript，每一幀都直接從方程式算出來。旁邊是不可壓縮 Navier–Stokes 方程在你 GPU 上的數值解，把游標移上去攪動它。</p>
+    </div>
+    <div class="screen" id="fluidBox"><canvas id="cFluid" aria-label="即時流體模擬，移動游標或手指攪動"></canvas><p class="hint">移動游標或拖曳攪動，點一下換顏色</p></div>
+    <div class="pan">
+      <dl class="ro">
+        <div><dt>速度場網格</dt><dd id="fGrid">—</dd></div>
+        <div><dt>每幀 GPU pass</dt><dd id="fPass">—</dd></div>
+        <div class="hot"><dt>每秒片段著色器運算</dt><dd><span id="fWork">—</span><small>百萬次</small></dd></div>
+        <div><dt>幀率</dt><dd><span id="fFps">—</span><small>fps</small></dd></div>
+      </dl>
+      <div class="seg" id="fMode" role="group" aria-label="顯示的物理量"><button data-v="0" aria-pressed="true">染料</button><button data-v="1" aria-pressed="false">速度</button><button data-v="2" aria-pressed="false">壓力</button><button data-v="3" aria-pressed="false">渦度</button></div>
+      <div class="ctl"><label for="fIter">壓力 Jacobi 迭代次數 <output id="fIterV"></output></label><input id="fIter" type="range" min="1" max="80" value="25"></div>
+      <div class="ctl"><label for="fCurl">渦度約束強度 ε <output id="fCurlV"></output></label><input id="fCurl" type="range" min="0" max="50" value="20"></div>
+      <div class="ctl"><label for="fDiss">染料消散率 <output id="fDissV"></output></label><input id="fDiss" type="range" min="0" max="3" step="0.05" value="0.35"></div>
+      <div class="row"><button id="fPlay">暫停</button><button id="fBurst" class="go">噴發</button><button id="fClear">清空</button></div>
+    </div>
+  </div>
+</header>
+
+<section class="band alt" id="fluid">
+  <div class="wrap">
+    <div class="two">
+      <div>
+        <h2>投影法讓速度場每一幀都保持不可壓縮</h2>
+        <p>Jos Stam 在 1999 年的 Stable Fluids 用半拉格朗日平流取代顯式差分，時間步再大也不會數值爆炸。不可壓縮條件靠 Helmholtz–Hodge 分解達成：先解壓力的 Poisson 方程，再把壓力梯度從速度裡扣掉。所有場都存在半精度浮點紋理裡，每一步都是一次全螢幕的片段著色器。</p>
+      </div>
+      <div>
+        <div class="tex" data-tex="\frac{\partial \mathbf u}{\partial t}+(\mathbf u\cdot\nabla)\mathbf u=-\nabla p+\nu\nabla^2\mathbf u+\varepsilon\,(\mathbf N\times\boldsymbol\omega)+\mathbf f"></div>
+        <div class="tex" data-tex="\nabla\cdot\mathbf u=0\quad\Longrightarrow\quad\nabla^2 p=\nabla\cdot\mathbf u^{*},\qquad \mathbf u=\mathbf u^{*}-\nabla p"></div>
+      </div>
+    </div>
+    <ol class="steps" aria-label="每一幀的 GPU 管線">
+      <li><b>渦度</b><span>中央差分算出 ω = ∂v/∂x − ∂u/∂y</span></li>
+      <li><b>渦度約束</b><span>沿 ∇|ω| 補回被數值黏性抹掉的小漩渦</span></li>
+      <li><b>黏性擴散</b><span>顯式算一步 ν∇²u，壓掉網格尺度的雜訊</span></li>
+      <li><b>散度</b><span>量出速度場在哪裡憑空生成或吞掉流體</span></li>
+      <li class="hot"><b>壓力求解</b><span>Jacobi 迭代 <output id="fIterS">25</output> 次解 ∇²p = ∇·u，最花時間的一步</span></li>
+      <li><b>投影</b><span>u ← u − ∇p，散度歸零，流體變成不可壓縮</span></li>
+      <li><b>平流</b><span>沿速度場往回追蹤一步，雙線性取樣速度與染料</span></li>
+    </ol>
+    <details><summary>看流體模擬的 GLSL 原始碼</summary><pre id="fSrc"></pre></details>
+  </div>
+</section>
+
+<section class="band" id="fractal">
+  <div class="wrap lab">
+    <div class="screen" id="bulbBox"><canvas id="cBulb" class="pan" aria-label="即時光線步進的 Mandelbulb 碎形，左右拖曳旋轉"></canvas><p class="hint">左右拖曳旋轉</p></div>
+    <div>
+      <h2>沒有任何多邊形的三維碎形</h2>
+      <p>Mandelbulb 是 Mandelbrot 集合在三維的推廣：把向量換成球座標，半徑取 n 次方、兩個角度各乘上 n。畫面裡沒有網格模型，每個像素各自射出一條光線，用距離估計 d 判斷下一步能安全前進多遠；打中表面後再用四次取樣求法向量，接著算軟陰影與環境光遮蔽。</p>
+      <div class="tex" data-tex="\mathbf z\mapsto\mathbf z^{n}+\mathbf c,\qquad \mathbf z^{n}=r^{n}\big(\sin n\theta\cos n\phi,\ \cos n\theta,\ \sin n\theta\sin n\phi\big)"></div>
+      <div class="tex" data-tex="d(\mathbf c)\approx\frac{r\,\ln r}{2\,|\mathbf z'|},\qquad |\mathbf z'_{k+1}|=n\,r_k^{\,n-1}|\mathbf z'_k|+1"></div>
+      <dl class="ro">
+        <div><dt>算圖解析度</dt><dd id="bRes">—</dd></div>
+        <div class="hot"><dt>每秒光線</dt><dd><span id="bRays">—</span><small>百萬條</small></dd></div>
+        <div><dt>依幀率自動縮放</dt><dd><span id="bScale">—</span><small>%</small></dd></div>
+        <div><dt>幀率</dt><dd><span id="bFps">—</span><small>fps</small></dd></div>
+      </dl>
+      <div class="ctl"><label for="bN">次方 n <output id="bNV"></output></label><input id="bN" type="range" min="2" max="12" step="0.1" value="8"></div>
+      <div class="row"><button id="bPlay">暫停</button><button id="bAnim" aria-pressed="false">讓 n 隨時間變化</button></div>
+      <details><summary>看光線步進著色器</summary><pre id="bSrc"></pre></details>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="turing">
+  <div class="wrap lab">
+    <div class="screen" id="gsBox"><canvas id="cGs" aria-label="Gray–Scott 反應擴散模擬，拖曳可加入物質"></canvas><p class="hint">拖曳加入物質 b</p></div>
+    <div>
+      <h2>兩種化學物質，自己長出斑紋</h2>
+      <p>圖靈在 1952 年指出：兩種擴散速度不同的物質互相反應，能讓近乎均勻的混合物自發長出穩定的斑點與條紋，後來常被用來解釋動物身上的花紋。這裡在 GPU 上以 9 點拉普拉斯算子對 Gray–Scott 模型做顯式積分，每一幀推進數十步。只改進料率 F 與消耗率 k，同一組方程就會長出完全不同的圖案。</p>
+      <div class="tex" data-tex="\partial_t a=D_a\nabla^2 a-ab^2+F(1-a)"></div>
+      <div class="tex" data-tex="\partial_t b=D_b\nabla^2 b+ab^2-(F+k)\,b"></div>
+      <dl class="ro">
+        <div><dt>網格（環面邊界）</dt><dd id="gGrid">—</dd></div>
+        <div class="hot"><dt>每秒積分步數</dt><dd id="gSps">—</dd></div>
+        <div><dt>累計步數</dt><dd id="gSteps">—</dd></div>
+        <div><dt>幀率</dt><dd><span id="gFps">—</span><small>fps</small></dd></div>
+      </dl>
+      <div class="seg" id="gPre" role="group" aria-label="參數預設"><button data-v="coral" aria-pressed="true">珊瑚</button><button data-v="mitosis" aria-pressed="false">細胞分裂</button><button data-v="maze" aria-pressed="false">迷宮</button><button data-v="worms" aria-pressed="false">蠕蟲</button><button data-v="spots" aria-pressed="false">孤立斑點</button></div>
+      <div class="ctl"><label for="gF">進料率 F <output id="gFV"></output></label><input id="gF" type="range" min="0.01" max="0.09" step="0.0001" value="0.0545"></div>
+      <div class="ctl"><label for="gK">消耗率 k <output id="gKV"></output></label><input id="gK" type="range" min="0.045" max="0.07" step="0.0001" value="0.062"></div>
+      <div class="ctl"><label for="gSpf">每幀積分步數 <output id="gSpfV"></output></label><input id="gSpf" type="range" min="1" max="40" value="16"></div>
+      <div class="row"><button id="gPlay">暫停</button><button id="gSeed" class="go">重新播種</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="nn">
+  <div class="wrap lab">
+    <div class="screen" id="nnBox"><canvas id="cNn" aria-label="神經網路即時訓練的決策邊界，點擊加入資料點" style="cursor:copy;touch-action:manipulation"></canvas><p class="hint">點畫面加入資料點</p></div>
+    <div>
+      <h2>不用任何框架，從零寫出反向傳播</h2>
+      <p>一個多層感知器：權重矩陣、前向傳播、反向傳播與 Adam 最佳化器全部手寫，正在你的 CPU 上即時訓練。背景是網路對每個位置的預測機率，白線是 p = 0.5 的決策邊界，由 marching squares 從預測場抽出等值線。</p>
+      <div class="tex" data-tex="\delta^{(l)}=\big(W^{(l+1)\top}\delta^{(l+1)}\big)\odot\big(1-\tanh^{2}z^{(l)}\big),\qquad \frac{\partial\mathcal L}{\partial W^{(l)}}=\delta^{(l)}a^{(l-1)\top}"></div>
+      <div class="tex" data-tex="\theta\leftarrow\theta-\eta\,\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon},\qquad \hat m_t=\frac{m_t}{1-\beta_1^{t}},\ \hat v_t=\frac{v_t}{1-\beta_2^{t}}"></div>
+      <dl class="ro">
+        <div><dt>訓練步數</dt><dd id="nSteps">—</dd></div>
+        <div class="hot"><dt>準確率</dt><dd><span id="nAcc">—</span><small>%</small></dd></div>
+        <div><dt>交叉熵損失</dt><dd id="nLoss">—</dd></div>
+        <div><dt>參數數量</dt><dd id="nParams">—</dd></div>
+      </dl>
+      <p class="cap">損失曲線，對數座標</p>
+      <canvas class="chart" id="nChart" aria-label="訓練損失曲線"></canvas>
+      <div class="seg" id="nData" role="group" aria-label="資料集"><button data-v="spiral" aria-pressed="true">雙螺旋</button><button data-v="circle" aria-pressed="false">同心圓</button><button data-v="xor" aria-pressed="false">XOR</button><button data-v="moons" aria-pressed="false">雙月</button></div>
+      <div class="seg" id="nAdd" role="group" aria-label="點擊時加入的類別"><button data-v="1" aria-pressed="true">點擊加入紅點</button><button data-v="0" aria-pressed="false">點擊加入白點</button></div>
+      <div class="ctl"><label for="nW">每層神經元 <output id="nWV"></output></label><input id="nW" type="range" min="2" max="32" value="16"></div>
+      <div class="ctl"><label for="nD">隱藏層數 <output id="nDV"></output></label><input id="nD" type="range" min="1" max="4" value="3"></div>
+      <div class="ctl"><label for="nLr">學習率 η <output id="nLrV"></output></label><input id="nLr" type="range" min="0" max="100" value="62"></div>
+      <div class="ctl"><label for="nSpf">每幀訓練步數 <output id="nSpfV"></output></label><input id="nSpf" type="range" min="1" max="20" value="2"></div>
+      <div class="row"><button id="nPlay">暫停</button><button id="nReset" class="go">重設權重</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="fourier">
+  <div class="wrap lab">
+    <div class="screen" id="ftBox"><canvas id="cFt" aria-label="傅立葉周轉圓，可在畫面上畫一條曲線"></canvas><p class="hint">直接在畫面上畫一條線</p></div>
+    <div>
+      <h2>任何一條封閉曲線，都是一串旋轉的圓</h2>
+      <p>把曲線沿弧長取樣成複數序列 z<sub>k</sub>，離散傅立葉轉換把它拆成頻率各不相同的旋轉向量。依振幅排序、首尾相接，就能把原本的曲線畫回來。保留的項越多越準確；在星形與方形的尖角附近，你會看到截斷級數的吉布斯現象。</p>
+      <div class="tex" data-tex="c_n=\frac1M\sum_{k=0}^{M-1} z_k\,e^{-2\pi i nk/M},\qquad z(t)\approx\sum_{n\in S_N} c_n\,e^{2\pi i n t}"></div>
+      <div class="tex" data-tex="\frac{\|z-z_N\|^2}{\|z\|^2}=\frac{\sum_{n\notin S_N}|c_n|^2}{\sum_{n}|c_n|^2}\quad\text{(Parseval)}"></div>
+      <dl class="ro">
+        <div class="hot"><dt>保留的能量</dt><dd><span id="tE">—</span><small>%</small></dd></div>
+        <div><dt>相對誤差</dt><dd><span id="tErr">—</span><small>%</small></dd></div>
+        <div><dt>取樣點 M</dt><dd id="tM">—</dd></div>
+        <div><dt>最高頻率</dt><dd id="tF">—</dd></div>
+      </dl>
+      <div class="ctl"><label for="tN">周轉圓數量 N <output id="tNV"></output></label><input id="tN" type="range" min="1" max="200" value="24"></div>
+      <div class="seg" id="tShape" role="group" aria-label="預設曲線"><button data-v="heart" aria-pressed="true">心形</button><button data-v="star" aria-pressed="false">星形</button><button data-v="square" aria-pressed="false">方形</button><button data-v="knot" aria-pressed="false">三葉結</button></div>
+      <div class="row"><button id="tPlay">暫停</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="chaos">
+  <div class="wrap lab">
+    <div class="screen" id="lzBox"><canvas id="cLz" class="pan" aria-label="四千條 Lorenz 軌跡的即時模擬，左右拖曳旋轉"></canvas><p class="hint">左右拖曳旋轉</p></div>
+    <div>
+      <h2>四千條幾乎相同的軌跡，十幾秒內各奔東西</h2>
+      <p>Lorenz 在 1963 年把大氣對流化簡成三條常微分方程，發現了對初始條件的敏感依賴。這裡讓 4000 個起點相差不到千分之一的點，同時以四階 Runge–Kutta 積分：起初它們像同一個點，接著被吸引子拉開、摺疊，最後鋪滿整隻蝴蝶。下方是點雲半徑的對數，斜率就是最大李雅普諾夫指數；標準參數下文獻值約為 0.906。</p>
+      <div class="tex" data-tex="\dot x=\sigma(y-x),\quad \dot y=x(\rho-z)-y,\quad \dot z=xy-\beta z"></div>
+      <div class="tex" data-tex="\lambda_{1}=\lim_{t\to\infty}\frac1t\ln\frac{\|\delta(t)\|}{\|\delta_0\|}"></div>
+      <dl class="ro">
+        <div class="hot"><dt>λ₁ 估計（Benettin 法）</dt><dd id="lL">—</dd></div>
+        <div><dt>模擬時間 t</dt><dd id="lT">—</dd></div>
+        <div><dt>點雲半徑</dt><dd id="lR">—</dd></div>
+        <div><dt>每秒 RK4 步</dt><dd id="lS">—</dd></div>
+      </dl>
+      <p class="cap">ln（點雲半徑）對時間，虛線斜率 0.906</p>
+      <canvas class="chart" id="lChart" aria-label="點雲半徑的對數隨時間成長"></canvas>
+      <div class="ctl"><label for="lRho">瑞利數 ρ <output id="lRhoV"></output></label><input id="lRho" type="range" min="0" max="50" step="0.1" value="28"></div>
+      <div class="row"><button id="lPlay">暫停</button><button id="lSeed" class="go">重新聚成一點</button></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band foot" id="how">
+  <div class="wrap">
+    <h2>這一頁怎麼做的</h2>
+    <div class="facts">
+      <div><b>一個 HTML 檔</b><p>沒有框架、沒有建置工具，數值計算沒有用任何函式庫；唯一的外部程式是排版方程式的 KaTeX。</p></div>
+      <div><b>三個 WebGL2 環境</b><p>流體與反應擴散把場存在浮點紋理裡，在兩張紋理之間來回渲染；碎形完全在片段著色器裡光線步進。</p></div>
+      <div><b>只算看得見的</b><p>IntersectionObserver 讓捲出畫面的實驗暫停，碎形會依實際幀率自動調整算圖解析度。</p></div>
+      <div class="gpu"><b id="gpu">偵測中</b><p>這是此刻在跑這一頁的 GPU，由 WebGL 回報。</p></div>
+    </div>
+    <p class="refs">參考：Stam, Stable Fluids, SIGGRAPH 1999 · White &amp; Nylander, Mandelbulb, 2009 · Turing, The Chemical Basis of Morphogenesis, 1952 · Pearson, Complex Patterns in a Simple System, Science 1993 · Kingma &amp; Ba, Adam, 2014 · Lorenz, Deterministic Nonperiodic Flow, 1963 · Benettin 等, 1980</p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DPR=Math.min(window.devicePixelRatio||1,2);
+const set=(id,v)=>{const e=$(id);v=String(v);if(e&&e.textContent!==v)e.textContent=v};
+
+/* ---------- 方程式排版 ---------- */
+for(const el of document.querySelectorAll('[data-tex]')){
+  const s=el.dataset.tex;
+  try{if(window.katex)katex.render(s,el,{displayMode:true,throwOnError:false});else el.hidden=true}catch(e){el.hidden=true}
+}
+
+/* ---------- 共用工具 ---------- */
+function fit(cv,k=1){
+  const w=Math.max(1,Math.round(cv.clientWidth*DPR*k)),h=Math.max(1,Math.round(cv.clientHeight*DPR*k));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;return true}
+  return false;
+}
+function rel(e,el){const r=el.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]}
+function range(id,fmt,on){const el=$(id),out=$(id+'V');const f=()=>{const v=+el.value;if(out)out.textContent=fmt(v);on(v)};el.addEventListener('input',f);f();return el}
+function press(g,b){for(const x of g.querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b))}
+function seg(id,on){const g=$(id);g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;press(g,b);on(b.dataset.v,b)});return g}
+
+/* ---------- 排程：只跑看得見的實驗 ---------- */
+const demos=[];
+function demo(o){
+  Object.assign(o,{vis:false,play:!reduce,started:false,dead:false,fps:60,n:0});
+  const io=new IntersectionObserver(es=>{for(const e of es)o.vis=e.isIntersecting;if(o.vis&&!o.started)start(o)},{rootMargin:'150px'});
+  io.observe(o.box);
+  const ro=new ResizeObserver(()=>{if(o.started&&!o.dead){try{o.resize()}catch(err){die(o,err)}}});
+  ro.observe(o.box);
+  const b=$(o.btn);const lab=()=>{b.textContent=o.play?'暫停':'繼續'};lab();
+  b.addEventListener('click',()=>{o.play=!o.play;lab()});
+  demos.push(o);return o;
+}
+function start(o){
+  o.started=true;
+  try{o.init();const k=reduce?(o.warm??60):0;for(let i=0;i<k;i++)o.frame(1/60,performance.now());o.render();o.stats()}
+  catch(err){die(o,err)}
+}
+function die(o,err){
+  if(o.dead)return;o.dead=true;console.error(err);
+  const m=document.createElement('p');m.className='err';m.textContent='這個瀏覽器無法執行這個實驗（需要 WebGL2 與浮點渲染目標）。';o.box.append(m);
+}
+let last=performance.now(),fc=0,ft=last,FPS=60;
+function loop(now){
+  const dt=Math.min(Math.max((now-last)/1000,1e-4),1/30);last=now;
+  fc++;if(now-ft>=500){FPS=fc*1000/(now-ft);fc=0;ft=now}      // 以半秒視窗計算幀率
+  for(const o of demos)if(o.vis&&o.play&&o.started&&!o.dead){
+    try{o.frame(dt,now);o.fps=FPS;if(++o.n%12===0)o.stats()}catch(err){die(o,err)}
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- WebGL2 小工具 ---------- */
+const VS=`#version 300 es
+in vec2 p;
+uniform vec2 t;            // 紋素大小
+out vec2 uv, vL, vR, vT, vB;
+void main(){
+  uv=p*.5+.5;
+  vL=uv-vec2(t.x,0.); vR=uv+vec2(t.x,0.);
+  vT=uv+vec2(0.,t.y); vB=uv-vec2(0.,t.y);
+  gl_Position=vec4(p,0.,1.);
+}`;
+const FH=`#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 uv, vL, vR, vT, vB;
+uniform vec2 t;
+out vec4 o;
+`;
+function GL(cv){
+  const gl=cv.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance'});
+  if(!gl)return null;
+  const ext=gl.getExtension('EXT_color_buffer_float'),lin=gl.getExtension('OES_texture_float_linear');
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s};
+  function prog(fs,vs=VS){
+    const p=gl.createProgram();
+    gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));
+    gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+    const u={};
+    for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name)}
+    const o={use(){gl.useProgram(p);return o},f(n,...v){if(u[n])gl['uniform'+v.length+'f'](u[n],...v);return o},i(n,v){if(u[n])gl.uniform1i(u[n],v);return o}};
+    return o;
+  }
+  function fbo(w,h,ifmt,fmt,type,filter,wrap=gl.CLAMP_TO_EDGE){
+    const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
+    gl.texImage2D(gl.TEXTURE_2D,0,ifmt,w,h,0,fmt,type,null);
+    const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('float framebuffer unsupported');
+    gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    return{tex,fb,w,h,tx:1/w,ty:1/h,bind(k){gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,tex);return k}};
+  }
+  function dbl(...a){let r=fbo(...a),w=fbo(...a);return{pair:true,w:r.w,h:r.h,tx:r.tx,ty:r.ty,get read(){return r},get write(){return w},swap(){[r,w]=[w,r]}}}
+  function free(f){if(!f)return;if(f.pair){free(f.read);free(f.write)}else{gl.deleteTexture(f.tex);gl.deleteFramebuffer(f.fb)}}
+  function draw(tg){
+    if(tg){gl.bindFramebuffer(gl.FRAMEBUFFER,tg.fb);gl.viewport(0,0,tg.w,tg.h)}
+    else{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight)}
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+  return{gl,ext,lin,prog,fbo,dbl,free,draw};
+}
+/* 頁尾：用一個用完即丟的 WebGL 環境讀出 GPU 名稱 */
+try{
+  const g=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');
+  if(g){const d=g.getExtension('WEBGL_debug_renderer_info');set('gpu',(d&&g.getParameter(d.UNMASKED_RENDERER_WEBGL))||g.getParameter(g.RENDERER)||'未知');g.getExtension('WEBGL_lose_context')?.loseContext()}
+  else set('gpu','這個瀏覽器沒有 WebGL');
+}catch(e){set('gpu','未知')}
+function hsv(h,s,v){const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),r=v*(1-(1-f)*s);return[[v,r,p],[q,v,p],[p,v,r],[p,q,v],[r,p,v],[v,p,q]][((i%6)+6)%6]}
+function pick(){const H=[.995,.015,.05,.09,.55,.58];return hsv(H[Math.random()*H.length|0],Math.random()<.2?.1:.92,1)}
+
+/* ================= 流體：Stable Fluids ================= */
+{
+const FL={
+curl:`// 渦度 ω = ∂v/∂x − ∂u/∂y
+uniform sampler2D v;
+void main(){
+  float L=texture(v,vL).y, R=texture(v,vR).y, T=texture(v,vT).x, B=texture(v,vB).x;
+  o=vec4(.5*(R-L-T+B),0.,0.,1.);
+}`,
+vort:`// 渦度約束：f = ε (N × ω)，N = ∇|ω| / |∇|ω||
+// 分母加上 δ = 1：梯度很小（平靜區、渦核正中央）時力跟著消失，避免把捨入誤差放大成假漩渦
+uniform sampler2D v, c;
+uniform float cs, dt;
+void main(){
+  float L=texture(c,vL).x, R=texture(c,vR).x, T=texture(c,vT).x, B=texture(c,vB).x, C=texture(c,uv).x;
+  vec2 f=.5*vec2(abs(T)-abs(B), abs(R)-abs(L));
+  f/=length(f)+1.;
+  f*=cs*C; f.y=-f.y;
+  o=vec4(clamp(texture(v,uv).xy+f*dt,-1e3,1e3),0.,1.);
+}`,
+visc:`// 黏性項 ν∇²u 的顯式一步：壓掉網格尺度的雜訊，大尺度漩渦幾乎不受影響
+uniform sampler2D v;
+uniform float nu;      // ν·Δt / h²
+void main(){
+  vec2 C=texture(v,uv).xy;
+  vec2 lap=texture(v,vL).xy+texture(v,vR).xy+texture(v,vT).xy+texture(v,vB).xy-4.*C;
+  o=vec4(C+nu*lap,0.,1.);
+}`,
+div:`// 散度 ∇·u，牆面以反射邊界處理
+uniform sampler2D v;
+void main(){
+  vec2 C=texture(v,uv).xy;
+  float L=texture(v,vL).x, R=texture(v,vR).x, T=texture(v,vT).y, B=texture(v,vB).y;
+  if(vL.x<0.) L=-C.x; if(vR.x>1.) R=-C.x;
+  if(vT.y>1.) T=-C.y; if(vB.y<0.) B=-C.y;
+  o=vec4(.5*(R-L+T-B),0.,0.,1.);
+}`,
+scale:`// 以上一幀壓力乘上係數作為 Jacobi 的初始猜測（暖啟動）
+uniform sampler2D s;
+uniform float k;
+void main(){ o=k*texture(s,uv); }`,
+jacobi:`// Jacobi 迭代：p = (pL + pR + pT + pB − ∇·u) / 4
+uniform sampler2D p, d;
+void main(){
+  float L=texture(p,vL).x, R=texture(p,vR).x, T=texture(p,vT).x, B=texture(p,vB).x;
+  o=vec4(.25*(L+R+T+B-texture(d,uv).x),0.,0.,1.);
+}`,
+project:`// 投影：u ← u − ∇p
+// 梯度刻意不乘 1/2（修正量加倍）：同位網格上的中央差分散度與緊緻拉普拉斯並不一致，
+// Jacobi 又只跑有限次，加倍修正讓中高頻的散度殘差降得最快
+uniform sampler2D p, v;
+void main(){
+  float L=texture(p,vL).x, R=texture(p,vR).x, T=texture(p,vT).x, B=texture(p,vB).x;
+  o=vec4(texture(v,uv).xy-vec2(R-L,T-B),0.,1.);
+}`,
+advect:`// 半拉格朗日平流：從 x − u·Δt 取樣，無條件穩定
+uniform sampler2D v, s;
+uniform float dt, k;
+void main(){
+  vec2 back=uv-dt*texture(v,uv).xy*t;
+  o=k*texture(s,back);
+}`,
+splat:`// 高斯外力與染料注入
+uniform sampler2D s;
+uniform vec2 pt;
+uniform vec3 col;
+uniform float r, ar;
+void main(){
+  vec2 d=uv-pt; d.x*=ar;
+  o=vec4(texture(s,uv).xyz+exp(-dot(d,d)/r)*col,1.);
+}`,
+show:`// 顯示：染料加上浮雕光照；或把速度、壓力、渦度映射成顏色
+uniform sampler2D s;
+uniform int m;
+uniform float g;
+vec3 dv(float x){
+  x=clamp(x,-1.,1.);
+  return x>0. ? mix(vec3(.03),vec3(.91,.145,.1),x) : mix(vec3(.03),vec3(.62,.75,.86),-x);
+}
+vec3 hue(float h){ return clamp(abs(fract(h+vec3(0.,2.,1.)/3.)*6.-3.)-1.,0.,1.); }
+void main(){
+  vec4 c=texture(s,uv); vec3 col;
+  if(m>0){   // 物理量以 3×3 帳篷濾波顯示（四次雙線性取樣），只影響畫面不影響模擬
+    vec2 h=.5*t;
+    c=.25*(texture(s,uv+h)+texture(s,uv-h)+texture(s,uv+vec2(h.x,-h.y))+texture(s,uv+vec2(-h.x,h.y)));
+  }
+  if(m==0){
+    float L=length(texture(s,vL).rgb), R=length(texture(s,vR).rgb), T=length(texture(s,vT).rgb), B=length(texture(s,vB).rgb);
+    vec3 n=normalize(vec3(R-L,T-B,length(t)));
+    col=(1.-exp(-c.rgb*2.4))*clamp(n.z+.7,.7,1.);
+  } else if(m==1){
+    vec2 v=c.xy*g;
+    col=hue(atan(v.y,v.x)/6.2832+.5)*(1.-exp(-length(v)*1.6));
+  } else col=dv(c.x*g);
+  o=vec4(col,1.);
+}`};
+$('fSrc').textContent=['// 共用標頭（每個片段著色器都以此開頭）\n'+FH,...Object.values(FL)].join('\n\n');
+
+const cv=$('cFluid');
+const cfg={iter:25,curl:20,diss:.35,mode:0,nu:.08};
+const ptr={x:0,y:0,dx:0,dy:0,moved:false,has:false,c:pick().map(v=>v*.18)};
+let G,gl,P,vel,dye,pr,dv,cu,idle=0,next=0;
+const dims=b=>{const a=cv.width/cv.height;return a>=1?[Math.round(b*a),b]:[b,Math.round(b/a)]};
+function alloc(){
+  for(const f of[vel,dye,pr,dv,cu])G.free(f);
+  const HF=gl.HALF_FLOAT,[sw,sh]=dims(176),[dw,dh]=dims(Math.min(1024,Math.round(Math.min(cv.width,cv.height))));
+  vel=G.dbl(sw,sh,gl.RG16F,gl.RG,HF,gl.LINEAR);
+  dye=G.dbl(dw,dh,gl.RGBA16F,gl.RGBA,HF,gl.LINEAR);
+  pr=G.dbl(sw,sh,gl.R16F,gl.RED,HF,gl.LINEAR);
+  dv=G.fbo(sw,sh,gl.R16F,gl.RED,HF,gl.NEAREST);
+  cu=G.fbo(sw,sh,gl.R16F,gl.RED,HF,gl.LINEAR);
+}
+function splat(x,y,dx,dy,c){
+  P.splat.use().f('t',vel.tx,vel.ty).f('ar',cv.width/cv.height).f('pt',x,y).f('r',.0022).f('col',dx,dy,0).i('s',vel.read.bind(0));
+  G.draw(vel.write);vel.swap();
+  P.splat.f('col',c[0],c[1],c[2]).i('s',dye.read.bind(0));
+  G.draw(dye.write);dye.swap();
+}
+function rnd(){splat(.1+.8*Math.random(),.1+.8*Math.random(),1500*(Math.random()-.5),1500*(Math.random()-.5),pick().map(v=>v*1.3))}
+function step(dt){
+  const tx=vel.tx,ty=vel.ty;
+  P.curl.use().f('t',tx,ty).i('v',vel.read.bind(0));G.draw(cu);
+  P.vort.use().f('t',tx,ty).f('cs',cfg.curl).f('dt',dt).i('v',vel.read.bind(0)).i('c',cu.bind(1));G.draw(vel.write);vel.swap();
+  P.visc.use().f('t',tx,ty).f('nu',cfg.nu).i('v',vel.read.bind(0));G.draw(vel.write);vel.swap();
+  P.div.use().f('t',tx,ty).i('v',vel.read.bind(0));G.draw(dv);
+  P.scale.use().f('t',tx,ty).f('k',.8).i('s',pr.read.bind(0));G.draw(pr.write);pr.swap();
+  P.jacobi.use().f('t',tx,ty).i('d',dv.bind(1));
+  for(let i=0;i<cfg.iter;i++){P.jacobi.i('p',pr.read.bind(0));G.draw(pr.write);pr.swap()}
+  P.project.use().f('t',tx,ty).i('p',pr.read.bind(0)).i('v',vel.read.bind(1));G.draw(vel.write);vel.swap();
+  P.advect.use().f('t',tx,ty).f('dt',dt).f('k',1/(1+dt*.15)).i('v',vel.read.bind(0)).i('s',0);G.draw(vel.write);vel.swap();
+  P.advect.f('k',1/(1+dt*cfg.diss)).i('v',vel.read.bind(0)).i('s',dye.read.bind(1));G.draw(dye.write);dye.swap();
+}
+const o=demo({box:$('fluidBox'),btn:'fPlay',warm:90,
+  init(){
+    G=GL(cv);if(!G||!G.ext)throw new Error('WebGL2 float targets unavailable');gl=G.gl;
+    P={};for(const k in FL)P[k]=G.prog(FH+FL[k]);
+    fit(cv);alloc();for(let i=0;i<7;i++)rnd();
+  },
+  resize(){if(fit(cv)){alloc();for(let i=0;i<5;i++)rnd();this.render()}},
+  frame(dt,now){
+    if(ptr.moved){splat(ptr.x,ptr.y,ptr.dx*6000,ptr.dy*6000,ptr.c);ptr.dx=ptr.dy=0;ptr.moved=false;idle=0}
+    else if((idle+=dt)>2.5&&now>next){rnd();next=now+500+Math.random()*1100}
+    step(dt);this.render();
+  },
+  render(){
+    const m=cfg.mode,src=[dye.read,vel.read,pr.read,cu][m];
+    P.show.use().f('t',1/src.w,1/src.h).i('m',m).f('g',[1,1/120,1/14,1/40][m]).i('s',src.bind(0));G.draw(null);
+  },
+  stats(){
+    set('fGrid',`${vel.w}×${vel.h}`);set('fPass',cfg.iter+9);
+    const work=vel.w*vel.h*(cfg.iter+7)+dye.w*dye.h+cv.width*cv.height;
+    set('fWork',Math.round(work*this.fps/1e6).toLocaleString());set('fFps',Math.round(this.fps));
+  }
+});
+cv.addEventListener('pointermove',e=>{
+  const[x,y0]=rel(e,cv),y=1-y0;
+  if(ptr.has){const a=cv.width/cv.height;let dx=x-ptr.x,dy=y-ptr.y;if(a<1)dx*=a;if(a>1)dy/=a;ptr.dx+=dx;ptr.dy+=dy;ptr.moved=true}
+  ptr.x=x;ptr.y=y;ptr.has=true;
+});
+cv.addEventListener('pointerdown',e=>{
+  const[x,y0]=rel(e,cv);ptr.x=x;ptr.y=1-y0;ptr.has=true;ptr.c=pick().map(v=>v*.18);
+  if(o.started&&!o.dead){splat(ptr.x,ptr.y,0,0,ptr.c.map(v=>v*5));if(!o.play)o.render()}
+});
+cv.addEventListener('pointerleave',()=>{ptr.has=false});
+cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')ptr.has=false});
+seg('fMode',v=>{cfg.mode=+v;if(o.started&&!o.dead&&!o.play)o.render()});
+range('fIter',v=>v,v=>{cfg.iter=v;set('fIterS',v)});
+range('fCurl',v=>v,v=>{cfg.curl=v});
+range('fDiss',v=>v.toFixed(2),v=>{cfg.diss=v});
+$('fBurst').addEventListener('click',()=>{if(!o.started||o.dead)return;for(let i=0;i<9;i++)rnd();if(!o.play)o.render()});
+$('fClear').addEventListener('click',()=>{if(!o.started||o.dead)return;alloc();o.render()});
+}
+
+/* ================= Mandelbulb：距離估計光線步進 ================= */
+{
+const BVS=`#version 300 es
+in vec2 p;
+void main(){ gl_Position=vec4(p,0.,1.); }`;
+const BFS=`#version 300 es
+precision highp float;
+uniform vec2 R, A;     // 解析度、相機方位角與仰角
+uniform float N;       // 次方 n
+out vec4 o;
+
+// 回傳 (距離估計, 軌道陷阱)
+vec2 de(vec3 c){
+  vec3 z=c; float dr=1., r=0., trap=1e3;
+  for(int i=0;i<8;i++){
+    r=length(z); if(r>2.) break;
+    float th=acos(clamp(z.y/r,-1.,1.))*N, ph=atan(z.z,z.x)*N;
+    dr=pow(r,N-1.)*N*dr+1.;
+    z=pow(r,N)*vec3(sin(th)*cos(ph),cos(th),sin(th)*sin(ph))+c;
+    trap=min(trap,dot(z,z));
+  }
+  return vec2(.5*log(r)*r/dr,trap);
+}
+// 四面體四點取樣的梯度 → 法向量
+vec3 nor(vec3 p,float e){
+  vec2 k=vec2(1.,-1.);
+  return normalize(k.xyy*de(p+k.xyy*e).x+k.yyx*de(p+k.yyx*e).x+k.yxy*de(p+k.yxy*e).x+k.xxx*de(p+k.xxx*e).x);
+}
+// 軟陰影：沿光線記錄最小的 d/t
+float soft(vec3 ro,vec3 rd){
+  float s=1., t=.01;
+  for(int i=0;i<28;i++){
+    float h=de(ro+rd*t).x;
+    s=min(s,10.*h/t); t+=clamp(h,.01,.15);
+    if(s<.002||t>2.4) break;
+  }
+  return clamp(s,0.,1.);
+}
+void main(){
+  vec2 q=(2.*gl_FragCoord.xy-R)/R.y;
+  vec3 ro=2.75*vec3(sin(A.x)*cos(A.y),sin(A.y),cos(A.x)*cos(A.y));
+  vec3 f=normalize(-ro), r=normalize(cross(f,vec3(0.,1.,0.))), u=cross(r,f);
+  vec3 rd=normalize(q.x*r+q.y*u+2.1*f);
+  vec3 col=mix(vec3(.035,.038,.042),vec3(.12,.13,.14),.5+.5*q.y);
+  float b=dot(ro,rd), h=b*b-dot(ro,ro)+1.44;          // 先與半徑 1.2 的包圍球求交
+  if(h>0.){
+    h=sqrt(h);
+    float t=max(-b-h,0.), tmax=-b+h, px=1./R.y, steps=0.;
+    vec2 d=vec2(1.); bool hit=false;
+    for(int i=0;i<160;i++){
+      d=de(ro+rd*t);
+      if(d.x<px*t){ hit=true; break; }               // 誤差小於一個像素的錐體就算打中
+      t+=d.x*.9; steps+=1.;
+      if(t>tmax) break;
+    }
+    if(hit){
+      vec3 p=ro+rd*t, n=nor(p,px*t*.5), l=normalize(vec3(.6,.85,.35));
+      float dif=max(dot(n,l),0.);
+      if(dif>0.) dif*=soft(p+n*px*t*3.,l);
+      float ao=clamp(1.-steps/90.,0.,1.); ao=.15+.85*ao*ao;   // 步數越多代表越深的縫隙
+      vec3 alb=mix(vec3(.72,.1,.06),vec3(.74,.77,.8),smoothstep(.45,1.25,d.y));
+      float sp=pow(max(dot(n,normalize(l-rd)),0.),40.)*dif;
+      float rim=pow(clamp(1.+dot(n,rd),0.,1.),3.);
+      vec3 lin=dif*vec3(1.,.94,.86)+ao*(.5+.5*n.y)*vec3(.13,.16,.2)+ao*.02;
+      col=pow(alb*lin+sp*.45+rim*ao*vec3(.91,.145,.1)*.3,vec3(.4545));
+    } else col+=vec3(.91,.145,.1)*pow(steps/160.,2.)*.8;   // 擦過表面的光線留下輝光
+  }
+  o=vec4(col,1.);
+}`;
+$('bSrc').textContent=BFS;
+const cv=$('cBulb');
+let G,P,k=.5,acc=0,cnt=0,yaw=.7,pitch=.32,drag=null,anim=false,n=8;
+const o=demo({box:$('bulbBox'),btn:'bPlay',warm:1,
+  init(){G=GL(cv);if(!G)throw new Error('WebGL2 unavailable');P=G.prog(BFS,BVS);fit(cv,k)},
+  resize(){fit(cv,k);this.render()},
+  frame(dt,now){
+    if(!drag)yaw+=dt*.12;
+    if(anim){n=5.5+3.5*Math.sin(now*.00035);nEl.value=n.toFixed(1);set('bNV',n.toFixed(1))}
+    acc+=dt;
+    if(++cnt===20){const a=acc/20;if(a>1/40&&k>.4)k=Math.max(.4,k*.85);else if(a<1/56&&k<1)k=Math.min(1,k*1.08);cnt=0;acc=0;fit(cv,k)}
+    this.render();
+  },
+  render(){P.use().f('R',cv.width,cv.height).f('A',yaw,pitch).f('N',n);G.draw(null)},
+  stats(){set('bRes',`${cv.width}×${cv.height}`);set('bRays',(cv.width*cv.height*this.fps/1e6).toFixed(1));set('bScale',Math.round(k*100));set('bFps',Math.round(this.fps))}
+});
+const nEl=range('bN',v=>v.toFixed(1),v=>{n=v;if(o.started&&!o.dead&&!o.play)o.render()});
+$('bAnim').addEventListener('click',e=>{anim=!anim;e.currentTarget.setAttribute('aria-pressed',String(anim))});
+cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  yaw-=(e.clientX-drag[0])*.008;pitch=Math.max(-1.35,Math.min(1.35,pitch+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];
+  if(o.started&&!o.dead&&!o.play)o.render();
+});
+for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,()=>{drag=null});
+}
+
+/* ================= Gray–Scott 反應擴散 ================= */
+{
+const STEP=FH+`uniform sampler2D s;
+uniform float F, K;
+uniform vec3 br;      // 筆刷：位置與半徑（紋素）
+void main(){
+  vec2 c=texture(s,uv).xy;
+  vec2 l=.2*(texture(s,vL).xy+texture(s,vR).xy+texture(s,vT).xy+texture(s,vB).xy)
+        +.05*(texture(s,uv+t).xy+texture(s,uv-t).xy+texture(s,uv+vec2(t.x,-t.y)).xy+texture(s,uv+vec2(-t.x,t.y)).xy)-c;
+  float r=c.x*c.y*c.y;
+  vec2 n=c+vec2(l.x-r+F*(1.-c.x), .5*l.y+r-(F+K)*c.y);
+  if(br.z>0.){ vec2 d=(uv-br.xy)/t; if(dot(d,d)<br.z*br.z) n=vec2(.5,.5); }
+  o=vec4(clamp(n,0.,1.),0.,1.);
+}`;
+const SEED=FH+`uniform float sd;
+float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7))+sd)*43758.5453); }
+void main(){
+  vec2 px=uv/t, c=floor(px/26.), f=px-(c+.5)*26.;
+  float on=step(h(c),.2)*step(length(f),3.+4.*h(c+7.));
+  on=max(on,step(length((uv-.5)/t),9.));
+  o=vec4(on>0.?vec2(.5,.25):vec2(1.,0.),0.,1.);
+}`;
+const SHOW=FH+`uniform sampler2D s;
+void main(){
+  float b=texture(s,uv).y;
+  float bx=texture(s,uv+vec2(t.x,0.)).y-texture(s,uv-vec2(t.x,0.)).y;
+  float by=texture(s,uv+vec2(0.,t.y)).y-texture(s,uv-vec2(0.,t.y)).y;
+  vec3 n=normalize(vec3(-bx*5.,-by*5.,.22));
+  float l=clamp(dot(n,normalize(vec3(-.45,.55,.7))),0.,1.);
+  vec3 c=mix(vec3(.03,.034,.038),vec3(.80,.84,.87),smoothstep(.06,.3,b));
+  c=mix(c,vec3(.91,.145,.1),smoothstep(.27,.4,b));
+  o=vec4(c*(.42+.78*l),1.);
+}`;
+const PRE={coral:[.0545,.062],mitosis:[.0367,.0649],maze:[.029,.057],worms:[.078,.061],spots:[.03,.062]};
+const cv=$('cGs'),cfg={F:.0545,K:.062,spf:16};
+let G,gl,P,st,W=0,H=0,total=0,brush=null;
+function alloc(){
+  G.free(st);
+  W=Math.max(64,Math.min(560,Math.round(cv.clientWidth/2.2)));H=Math.max(48,Math.round(W*cv.clientHeight/Math.max(1,cv.clientWidth)));
+  st=G.dbl(W,H,gl.RG32F,gl.RG,gl.FLOAT,G.lin?gl.LINEAR:gl.NEAREST,gl.REPEAT);seed();
+}
+function seed(){P.seed.use().f('t',1/W,1/H).f('sd',Math.random()*100);G.draw(st.write);st.swap();total=0}
+const o=demo({box:$('gsBox'),btn:'gPlay',warm:200,
+  init(){
+    G=GL(cv);if(!G||!G.ext)throw new Error('WebGL2 float targets unavailable');gl=G.gl;
+    P={step:G.prog(STEP),seed:G.prog(SEED),show:G.prog(SHOW)};fit(cv);alloc();
+  },
+  resize(){if(fit(cv)){const w0=W,h0=H,w1=Math.max(64,Math.min(560,Math.round(cv.clientWidth/2.2)));if(Math.abs(w1-w0)>8||Math.abs(Math.round(w1*cv.clientHeight/cv.clientWidth)-h0)>8)alloc();this.render()}},
+  frame(){
+    P.step.use().f('t',1/W,1/H).f('F',cfg.F).f('K',cfg.K);
+    for(let i=0;i<cfg.spf;i++){
+      if(i===0&&brush)P.step.f('br',brush[0],brush[1],7);else P.step.f('br',0,0,-1);
+      P.step.i('s',st.read.bind(0));G.draw(st.write);st.swap();
+    }
+    total+=cfg.spf;this.render();
+  },
+  render(){P.show.use().f('t',1/W,1/H).i('s',st.read.bind(0));G.draw(null)},
+  stats(){set('gGrid',`${W}×${H}`);set('gSps',Math.round(cfg.spf*(this.play?this.fps:0)).toLocaleString());set('gSteps',total.toLocaleString());set('gFps',Math.round(this.fps))}
+});
+const fEl=range('gF',v=>v.toFixed(4),v=>{cfg.F=v}),kEl=range('gK',v=>v.toFixed(4),v=>{cfg.K=v});
+range('gSpf',v=>v,v=>{cfg.spf=v});
+seg('gPre',v=>{const[F,K]=PRE[v];fEl.value=F;kEl.value=K;for(const e of[fEl,kEl])e.dispatchEvent(new Event('input'));if(o.started&&!o.dead){seed();o.render()}});
+$('gSeed').addEventListener('click',()=>{if(o.started&&!o.dead){seed();o.render()}});
+const pos=e=>{const[x,y]=rel(e,cv);return[x,1-y]};
+cv.addEventListener('pointerdown',e=>{brush=pos(e);cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(brush)brush=pos(e)});
+for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,()=>{brush=null});
+}
+
+/* ================= 神經網路：手寫反向傳播 + Adam ================= */
+{
+const cv=$('cNn'),ctx=cv.getContext('2d'),lc=$('nChart'),lx=lc.getContext('2d');
+const cfg={w:16,d:3,lr:.02,spf:2,kind:'spiral',add:1};
+const XR=1.15,C0=[28,40,50],C1=[96,22,16];
+let L,W,B,MW,VW,MB,VB,GW,GB,A,D,steps=0,data=[],loss=0,acc=0,hist=[],w=0,h=0,GX=0,GY=0,off,octx,img,vals;
+const u=()=>Math.random()*2-1,jit=s=>(Math.random()-.5)*s;
+function gen(kind){
+  const d=[],n=120;
+  if(kind==='spiral')for(let c=0;c<2;c++)for(let i=0;i<n;i++){const t=i/n,a=t*3.3*Math.PI+c*Math.PI,r=.08+t*.9;d.push({x:r*Math.cos(a)+jit(.07),y:r*Math.sin(a)+jit(.07),c})}
+  if(kind==='circle')for(let i=0;i<2*n;i++){const c=i%2,r=c?Math.random()*.42:.62+Math.random()*.33,a=Math.random()*2*Math.PI;d.push({x:r*Math.cos(a),y:r*Math.sin(a),c})}
+  if(kind==='xor')for(let i=0;i<2*n;i++){let x=u()*.95,y=u()*.95;x+=x>0?.05:-.05;y+=y>0?.05:-.05;d.push({x,y,c:+(x*y>0)})}
+  if(kind==='moons')for(let i=0;i<n;i++){const a=Math.PI*i/n;d.push({x:Math.cos(a)*.7-.35+jit(.12),y:Math.sin(a)*.7-.18+jit(.12),c:0});d.push({x:.35-Math.cos(a)*.7+jit(.12),y:.18-Math.sin(a)*.7+jit(.12),c:1})}
+  return d;
+}
+function build(){
+  L=[2,...Array(cfg.d).fill(cfg.w),1];W=[];B=[];MW=[];VW=[];MB=[];VB=[];GW=[];GB=[];
+  for(let l=0;l<L.length-1;l++){
+    const n=L[l],m=L[l+1],s=Math.sqrt(6/(n+m));
+    W.push(Float64Array.from({length:n*m},()=>u()*s));B.push(new Float64Array(m));
+    for(const a of[MW,VW,GW])a.push(new Float64Array(n*m));for(const a of[MB,VB,GB])a.push(new Float64Array(m));
+  }
+  A=L.map(n=>new Float64Array(n));D=L.map(n=>new Float64Array(n));steps=0;hist=[];loss=0;acc=0;
+  set('nParams',W.reduce((s,x,i)=>s+x.length+B[i].length,0).toLocaleString());
+}
+function fwd(x,y){
+  A[0][0]=2*x;A[0][1]=2*y;const top=W.length-1;          // 輸入縮放到 [-2, 2]，讓 tanh 一開始就落在有梯度的區間
+  for(let l=0;l<=top;l++){
+    const n=L[l],m=L[l+1],wl=W[l],bl=B[l],a=A[l],z=A[l+1];
+    for(let j=0;j<m;j++){let s=bl[j];const r=j*n;for(let i=0;i<n;i++)s+=wl[r+i]*a[i];z[j]=l===top?1/(1+Math.exp(-s)):Math.tanh(s)}
+  }
+  return A[top+1][0];
+}
+function train(){
+  const N=data.length,top=W.length-1;if(!N)return;
+  for(const g of GW)g.fill(0);for(const g of GB)g.fill(0);
+  let ls=0,ok=0;
+  for(const p of data){
+    const y=fwd(p.x,p.y);
+    ls-=p.c?Math.log(y+1e-12):Math.log(1-y+1e-12);if((y>.5)===(p.c===1))ok++;
+    D[top+1][0]=y-p.c;                                   // sigmoid + 交叉熵的梯度
+    for(let l=top;l>=0;l--){
+      const n=L[l],m=L[l+1],wl=W[l],d=D[l+1],a=A[l],gw=GW[l],gb=GB[l];
+      for(let j=0;j<m;j++){const dj=d[j],r=j*n;gb[j]+=dj;for(let i=0;i<n;i++)gw[r+i]+=dj*a[i]}
+      if(l>0){const dn=D[l];for(let i=0;i<n;i++){let s=0;for(let j=0;j<m;j++)s+=wl[j*n+i]*d[j];dn[i]=s*(1-a[i]*a[i])}}
+    }
+  }
+  steps++;
+  const b1=.9,b2=.999,c1=1-b1**steps,c2=1-b2**steps,lr=cfg.lr;
+  const adam=(Ps,Gs,Ms,Vs,reg)=>{for(let l=0;l<Ps.length;l++){const p=Ps[l],g=Gs[l],m=Ms[l],v=Vs[l];for(let k=0;k<p.length;k++){const gk=g[k]/N+reg*p[k];m[k]=b1*m[k]+(1-b1)*gk;v[k]=b2*v[k]+(1-b2)*gk*gk;p[k]-=lr*(m[k]/c1)/(Math.sqrt(v[k]/c2)+1e-8)}}};
+  adam(W,GW,MW,VW,1e-4);adam(B,GB,MB,VB,0);
+  loss=ls/N;acc=ok/N;
+}
+function layout(){
+  fit(cv);ctx.setTransform(DPR,0,0,DPR,0,0);w=cv.clientWidth;h=cv.clientHeight;
+  GY=40;GX=Math.max(8,Math.round(GY*w/Math.max(1,h)));
+  off=document.createElement('canvas');off.width=GX;off.height=GY;octx=off.getContext('2d');img=octx.createImageData(GX,GY);vals=new Float32Array(GX*GY);
+}
+const asp=()=>w/Math.max(1,h);
+const toS=(x,y)=>[(x/(XR*asp())*.5+.5)*w,(.5-y/XR*.5)*h];
+function chart(){
+  if(fit(lc))lx.setTransform(DPR,0,0,DPR,0,0);
+  const cw=lc.clientWidth,chh=lc.clientHeight,ink=getComputedStyle(lc).color,Y=v=>Math.max(2,Math.min(chh-2,(.15-Math.log10(Math.max(v,1e-4)))/2.65*chh));
+  lx.clearRect(0,0,cw,chh);lx.font='13px Inter,sans-serif';lx.textBaseline='bottom';
+  for(const v of[1,.1,.01]){const y=Y(v);lx.globalAlpha=.22;lx.strokeStyle=ink;lx.lineWidth=1;lx.beginPath();lx.moveTo(0,y);lx.lineTo(cw,y);lx.stroke();lx.globalAlpha=.7;lx.fillStyle=ink;lx.fillText(String(v),cw-lx.measureText(String(v)).width,y-2)}
+  lx.globalAlpha=1;if(hist.length<2)return;
+  lx.strokeStyle=ink;lx.lineWidth=2;lx.beginPath();
+  hist.forEach((v,i)=>{const x=i/(hist.length-1)*(cw-44);i?lx.lineTo(x,Y(v)):lx.moveTo(x,Y(v))});lx.stroke();
+  const lxp=cw-44,ly=Y(hist[hist.length-1]);lx.fillStyle='#e8251a';lx.beginPath();lx.arc(lxp,ly,4,0,7);lx.fill();
+}
+const o=demo({box:$('nnBox'),btn:'nPlay',warm:400,
+  init(){data=gen(cfg.kind);build();layout()},
+  resize(){layout();this.render()},
+  frame(){for(let i=0;i<cfg.spf;i++)train();hist.push(loss);if(hist.length>600)hist=hist.filter((_,i)=>i%2===0);this.render()},
+  render(){
+    if(!w)return;
+    const px=img.data;
+    for(let iy=0;iy<GY;iy++){const y=XR*(1-2*(iy+.5)/GY);for(let ix=0;ix<GX;ix++){
+      const x=XR*asp()*(2*(ix+.5)/GX-1),p=fwd(x,y),k=iy*GX+ix,q=k*4;vals[k]=p-.5;
+      px[q]=C0[0]+(C1[0]-C0[0])*p;px[q+1]=C0[1]+(C1[1]-C0[1])*p;px[q+2]=C0[2]+(C1[2]-C0[2])*p;px[q+3]=255;
+    }}
+    octx.putImageData(img,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(off,0,0,w,h);
+    // marching squares 抽出 p = 0.5 等值線
+    const sx=w/GX,sy=h/GY,X=v=>(v+.5)*sx,Yy=v=>(v+.5)*sy;
+    ctx.strokeStyle='rgba(245,247,248,.95)';ctx.lineWidth=2;ctx.lineJoin='round';ctx.beginPath();
+    for(let iy=0;iy<GY-1;iy++)for(let ix=0;ix<GX-1;ix++){
+      const i=iy*GX+ix,a=vals[i],b=vals[i+1],c=vals[i+GX+1],d=vals[i+GX],pts=[];
+      if((a>0)!==(b>0))pts.push([ix+a/(a-b),iy]);
+      if((b>0)!==(c>0))pts.push([ix+1,iy+b/(b-c)]);
+      if((c>0)!==(d>0))pts.push([ix+1-c/(c-d),iy+1]);
+      if((d>0)!==(a>0))pts.push([ix,iy+1-d/(d-a)]);
+      for(let k=0;k+1<pts.length;k+=2){ctx.moveTo(X(pts[k][0]),Yy(pts[k][1]));ctx.lineTo(X(pts[k+1][0]),Yy(pts[k+1][1]))}
+    }
+    ctx.stroke();
+    for(const p of data){const[a,b]=toS(p.x,p.y);ctx.beginPath();ctx.arc(a,b,3.8,0,7);ctx.fillStyle=p.c?'#ff4a3a':'#e3eaee';ctx.fill();ctx.lineWidth=1.3;ctx.strokeStyle='#0a0b0c';ctx.stroke()}
+  },
+  stats(){set('nSteps',steps.toLocaleString());set('nAcc',(acc*100).toFixed(1));set('nLoss',loss.toFixed(4));chart()}
+});
+seg('nData',v=>{cfg.kind=v;data=gen(v);if(o.started){build();o.render();o.stats()}});
+seg('nAdd',v=>{cfg.add=+v});
+range('nW',v=>v,v=>{cfg.w=v;if(o.started){build();o.render()}});
+range('nD',v=>v,v=>{cfg.d=v;if(o.started){build();o.render()}});
+range('nLr',v=>(10**(-3.3+v*.026)).toFixed(4),v=>{cfg.lr=10**(-3.3+v*.026)});
+range('nSpf',v=>v,v=>{cfg.spf=v});
+$('nReset').addEventListener('click',()=>{if(o.started){build();o.render();o.stats()}});
+cv.addEventListener('pointerdown',e=>{
+  if(!o.started)return;const[rx,ry]=rel(e,cv);
+  data.push({x:(rx*2-1)*XR*asp(),y:(1-ry*2)*XR,c:cfg.add});if(!o.play)o.render();
+});
+}
+
+/* ================= 傅立葉周轉圓 ================= */
+{
+const cv=$('cFt'),ctx=cv.getContext('2d'),M=512,CS=new Float64Array(M),SN=new Float64Array(M);
+for(let j=0;j<M;j++){CS[j]=Math.cos(2*Math.PI*j/M);SN[j]=Math.sin(2*Math.PI*j/M)}
+let C=[],pre=[0],tot=1,N=24,t=0,path=[],rec=[],sketch=null,w=0,h=0;
+const shapes={
+  heart:()=>Array.from({length:400},(_,i)=>{const a=i/400*2*Math.PI;return[16*Math.sin(a)**3,13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a)]}),
+  star:()=>Array.from({length:10},(_,i)=>{const a=Math.PI/2+i*Math.PI/5,r=i%2?.4:1;return[r*Math.cos(a),r*Math.sin(a)]}),
+  square:()=>[[-1,-1],[1,-1],[1,1],[-1,1]],
+  knot:()=>Array.from({length:600},(_,i)=>{const a=i/600*2*Math.PI;return[Math.sin(a)+2*Math.sin(2*a),Math.cos(a)-2*Math.cos(2*a)]})
+};
+function setPath(pts){
+  const Q=[...pts,pts[0]],cum=[0];
+  for(let i=1;i<Q.length;i++)cum.push(cum[i-1]+Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]));
+  const T=cum[cum.length-1]||1,z=[];let j=0;
+  for(let k=0;k<M;k++){const s=k/M*T;while(j<Q.length-2&&cum[j+1]<s)j++;const sg=cum[j+1]-cum[j]||1,a=(s-cum[j])/sg;z.push([Q[j][0]+(Q[j+1][0]-Q[j][0])*a,Q[j][1]+(Q[j+1][1]-Q[j][1])*a])}
+  let mx=0,my=0;for(const q of z){mx+=q[0];my+=q[1]}mx/=M;my/=M;
+  let R=1e-9;for(const q of z){q[0]-=mx;q[1]-=my;R=Math.max(R,Math.hypot(q[0],q[1]))}
+  for(const q of z){q[0]/=R;q[1]/=R}
+  path=z;C=[];
+  for(let n=0;n<M;n++){                                   // 離散傅立葉轉換（查表的旋轉因子）
+    let re=0,im=0;
+    for(let k=0;k<M;k++){const id=(n*k)%M,c=CS[id],s=SN[id];re+=z[k][0]*c+z[k][1]*s;im+=z[k][1]*c-z[k][0]*s}
+    C.push({f:n<=M/2?n:n-M,a:Math.hypot(re,im)/M,ph:Math.atan2(im,re)});
+  }
+  C.sort((p,q)=>q.a-p.a);pre=[0];for(const c of C)pre.push(pre[pre.length-1]+c.a*c.a);tot=pre[M]||1;
+  recon();t=0;
+}
+function recon(){
+  rec=[];const K=900;
+  for(let i=0;i<=K;i++){const tt=i/K;let x=0,y=0;for(let j=0;j<N;j++){const c=C[j],a=2*Math.PI*c.f*tt+c.ph;x+=c.a*Math.cos(a);y+=c.a*Math.sin(a)}rec.push([x,y])}
+}
+function layout(){fit(cv);ctx.setTransform(DPR,0,0,DPR,0,0);w=cv.clientWidth;h=cv.clientHeight}
+const S=()=>Math.min(w,h)*.4;
+function line(pts,close){if(pts.length<2)return;const s=S(),cx=w/2,cy=h/2;ctx.beginPath();pts.forEach((p,i)=>{const X=cx+p[0]*s,Y=cy-p[1]*s;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});if(close)ctx.closePath();ctx.stroke()}
+const o=demo({box:$('ftBox'),btn:'tPlay',warm:1,
+  init(){layout();setPath(shapes.heart())},
+  resize(){layout();this.render()},
+  frame(dt){t+=dt/10;if(t>=1)t-=1;this.render()},
+  render(){
+    if(!w)return;const s=S(),cx=w/2,cy=h/2;
+    ctx.fillStyle='#0a0b0c';ctx.fillRect(0,0,w,h);
+    ctx.lineJoin='round';ctx.strokeStyle='rgba(213,219,224,.2)';ctx.lineWidth=1.2;line(path,true);
+    ctx.strokeStyle='#e8251a';ctx.lineWidth=2.6;line(rec.slice(0,Math.floor(t*(rec.length-1))+1),false);
+    let x=0,y=0;
+    for(let j=0;j<N;j++){
+      const c=C[j],a=2*Math.PI*c.f*t+c.ph,nx=x+c.a*Math.cos(a),ny=y+c.a*Math.sin(a),r=c.a*s;
+      if(r>.7){ctx.strokeStyle='rgba(213,219,224,.17)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx+x*s,cy-y*s,r,0,7);ctx.stroke()}
+      ctx.strokeStyle='rgba(238,242,244,.72)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cx+x*s,cy-y*s);ctx.lineTo(cx+nx*s,cy-ny*s);ctx.stroke();
+      x=nx;y=ny;
+    }
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(cx+x*s,cy-y*s,4,0,7);ctx.fill();
+    if(sketch){ctx.strokeStyle='#fff';ctx.lineWidth=2;line(sketch,false)}
+  },
+  stats(){
+    const kept=pre[N]/tot;set('tE',(kept*100).toFixed(kept>.9999?3:2));set('tErr',(Math.sqrt(Math.max(0,1-kept))*100).toFixed(2));
+    set('tM',M);let fm=0;for(let j=0;j<N;j++)fm=Math.max(fm,Math.abs(C[j].f));set('tF',fm);
+  }
+});
+range('tN',v=>v,v=>{N=v;if(o.started){recon();o.render();o.stats()}});
+seg('tShape',v=>{if(o.started){setPath(shapes[v]());o.render();o.stats()}});
+const unit=e=>{const[rx,ry]=rel(e,cv),s=S();return[(rx*w-w/2)/s,-(ry*h-h/2)/s]};
+cv.addEventListener('pointerdown',e=>{if(!o.started)return;sketch=[unit(e)];cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!sketch)return;const p=unit(e),q=sketch[sketch.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])*S()>2)sketch.push(p);if(!o.play)o.render()});
+for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,()=>{
+  if(!sketch)return;const sk=sketch;sketch=null;
+  if(sk.length>12){setPath(sk);press($('tShape'),null);o.stats()}
+  o.render();
+});
+}
+
+/* ================= Lorenz 吸引子與李雅普諾夫指數 ================= */
+{
+const cv=$('cLz'),ctx=cv.getContext('2d'),lc=$('lChart'),lx=lc.getContext('2d');
+const NP=4000,X=new Float64Array(NP),Y=new Float64Array(NP),Z=new Float64Array(NP),grp=[[],[],[]];
+const sg=10,bt=8/3,d0=1e-8,TMAX=30;
+let rho=28,T=0,th=.75,hist=[],lyS=0,lyT=0,rms=0,w=0,h=0,drag=null,rk4s=0,rx=0,ry=0,rz=0;
+let ref=[1,1,1],per=[1+d0,1,1];
+function rk(x,y,z,k){
+  const ax=sg*(y-x),ay=x*(rho-z)-y,az=x*y-bt*z;
+  let px=x+.5*k*ax,py=y+.5*k*ay,pz=z+.5*k*az;
+  const bx=sg*(py-px),by=px*(rho-pz)-py,bz=px*py-bt*pz;
+  px=x+.5*k*bx;py=y+.5*k*by;pz=z+.5*k*bz;
+  const cx=sg*(py-px),cy=px*(rho-pz)-py,cz=px*py-bt*pz;
+  px=x+k*cx;py=y+k*cy;pz=z+k*cz;
+  const dx=sg*(py-px),dy=px*(rho-pz)-py,dz=px*py-bt*pz;
+  rx=x+k/6*(ax+2*bx+2*cx+dx);ry=y+k/6*(ay+2*by+2*cy+dy);rz=z+k/6*(az+2*bz+2*cz+dz);
+}
+function adv(p,k){rk(p[0],p[1],p[2],k);p[0]=rx;p[1]=ry;p[2]=rz}
+function seedCloud(){
+  for(const g of grp)g.length=0;
+  for(let i=0;i<NP;i++){const e=Math.random()-.5;X[i]=ref[0]+e*1e-3;Y[i]=ref[1]+(Math.random()-.5)*1e-3;Z[i]=ref[2]+(Math.random()-.5)*1e-3;grp[e<-1/6?0:e<1/6?1:2].push(i)}
+  T=0;hist=[];measure();if(w){ctx.fillStyle='#0a0b0c';ctx.fillRect(0,0,w,h)}
+}
+function measure(){
+  let mx=0,my=0,mz=0;for(let i=0;i<NP;i++){mx+=X[i];my+=Y[i];mz+=Z[i]}mx/=NP;my/=NP;mz/=NP;
+  let s=0;for(let i=0;i<NP;i++)s+=(X[i]-mx)**2+(Y[i]-my)**2+(Z[i]-mz)**2;rms=Math.sqrt(s/NP);
+  if(T<=TMAX)hist.push([T,Math.log(Math.max(rms,1e-12))]);
+}
+function layout(){fit(cv);ctx.setTransform(DPR,0,0,DPR,0,0);w=cv.clientWidth;h=cv.clientHeight;ctx.fillStyle='#0a0b0c';ctx.fillRect(0,0,w,h)}
+function chart(){
+  if(fit(lc))lx.setTransform(DPR,0,0,DPR,0,0);
+  const cw=lc.clientWidth,chh=lc.clientHeight,ink=getComputedStyle(lc).color,y0=-9,y1=4,PX=v=>v/TMAX*cw,PY=v=>chh-(v-y0)/(y1-y0)*chh;
+  lx.clearRect(0,0,cw,chh);lx.font='13px Inter,sans-serif';lx.fillStyle=ink;lx.strokeStyle=ink;
+  lx.globalAlpha=.22;lx.lineWidth=1;lx.beginPath();lx.moveTo(0,chh-.5);lx.lineTo(cw,chh-.5);lx.stroke();
+  lx.globalAlpha=.7;lx.textBaseline='top';lx.fillText('ln r',2,4);lx.textBaseline='bottom';const lab=`t = ${TMAX}`;lx.fillText(lab,cw-lx.measureText(lab).width-2,chh-4);lx.globalAlpha=1;
+  if(hist.length<2)return;
+  const[t0,v0]=hist[0];lx.save();lx.setLineDash([5,5]);lx.strokeStyle='#e8251a';lx.lineWidth=1.5;lx.beginPath();lx.moveTo(PX(t0),PY(v0));lx.lineTo(PX(TMAX),PY(v0+.906*(TMAX-t0)));lx.stroke();lx.restore();
+  lx.lineWidth=2;lx.beginPath();hist.forEach(([a,b],i)=>i?lx.lineTo(PX(a),PY(b)):lx.moveTo(PX(a),PY(b)));lx.stroke();
+}
+const o=demo({box:$('lzBox'),btn:'lPlay',warm:300,
+  init(){for(let i=0;i<4000;i++)adv(ref,.005);per=[ref[0]+d0,ref[1],ref[2]];layout();seedCloud()},
+  resize(){layout();this.render()},
+  frame(dt){
+    if(!drag)th+=dt*.1;
+    const k=.004,n=Math.max(1,Math.round(dt*60*5));
+    for(let s=0;s<n;s++){
+      for(let i=0;i<NP;i++){rk(X[i],Y[i],Z[i],k);X[i]=rx;Y[i]=ry;Z[i]=rz}
+      adv(ref,k);adv(per,k);
+      const ex=per[0]-ref[0],ey=per[1]-ref[1],ez=per[2]-ref[2],d=Math.hypot(ex,ey,ez)||d0;
+      lyS+=Math.log(d/d0);lyT+=k;const f=d0/d;per=[ref[0]+ex*f,ref[1]+ey*f,ref[2]+ez*f];
+      T+=k;
+    }
+    rk4s+=(n*(NP+2)/dt-rk4s)*.05;
+    measure();this.render(.16);
+  },
+  render(fade=1){
+    if(!w)return;
+    ctx.fillStyle=`rgba(10,11,12,${fade})`;ctx.fillRect(0,0,w,h);
+    const s=Math.min(h/58,w/64),cx=w/2,cy=h/2,c=Math.cos(th),sn=Math.sin(th),cols=['#8fb0c6','#eef2f4','#ff3b2a'];
+    for(let g=0;g<3;g++){ctx.fillStyle=cols[g];for(const i of grp[g]){const uu=X[i]*c+Y[i]*sn;ctx.fillRect(cx+uu*s-.8,cy-(Z[i]-25)*s-.8,1.6,1.6)}}
+  },
+  stats(){
+    set('lL',lyT>2?(lyS/lyT).toFixed(3):'…');set('lT',T.toFixed(1));
+    set('lR',rms<.01?rms.toExponential(1):rms.toFixed(2));set('lS',Math.round(this.play?rk4s:0).toLocaleString());chart();
+  }
+});
+range('lRho',v=>v.toFixed(1),v=>{rho=v;lyS=0;lyT=0});
+$('lSeed').addEventListener('click',()=>{if(o.started){seedCloud();o.render();o.stats()}});
+cv.addEventListener('pointerdown',e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(drag===null)return;th-=(e.clientX-drag)*.01;drag=e.clientX;if(o.started&&!o.play)o.render()});
+for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,()=>{drag=null});
+}
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
